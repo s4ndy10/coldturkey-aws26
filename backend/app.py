@@ -3,6 +3,7 @@ import os
 from dotenv import load_dotenv
 import requests
 import uvicorn
+from datetime import datetime
 
 load_dotenv()
 API_KEY = os.getenv("API_KEY")
@@ -12,6 +13,37 @@ url = "https://api.railradar.in/v1/"
 
 headers = {"Authorization": f"Bearer {API_KEY}"}
 
+# TODO: Add errors if arrival/departure time is before now
+# TODO: Departure day is next day
+
+def get_train_and_station(train_1, train_2, trains_info):
+    train_1_check = False
+    train_2_check = False
+    train1_info, train2_info = None, None
+    for train in trains_info:
+        if train_1_check and train_2_check:
+            break 
+        if train["train"]["number"] == str(train_1):
+            train_1_check = True
+            train1_info = train
+        elif train["train"]["number"] == str(train_2):
+            train_2_check = True
+            train2_info = train
+    return train1_info, train2_info
+
+def check_train_and_station(train_1, train_2, trains_info):
+    train1_info, train2_info = get_train_and_station(train_1, train_2, trains_info)
+    if not train1_info:
+        return "error: train 1 not found", ""
+    if not train2_info:
+        return "error: train 2 not found", ""
+    
+    arr_time = train1_info["stop"]["arrival"]
+    dep_time = train2_info["stop"]["departure"]
+    if arr_time >= dep_time:
+        return "error: arrival time is after departure time",""
+    return train1_info, train2_info
+
 @app.get("/")
 async def get_live_station(station_code):
     # response = requests.get(url + f"stations/{station_code}/live", headers=headers)
@@ -19,6 +51,33 @@ async def get_live_station(station_code):
     json_response = {'success': True, 'data': {'station': {'code': 'INDB', 'name': 'Indore Jn', 'city': 'Indore', 'elevation_m': 550, 'lat': 22.717285, 'lng': 75.867913}, 'window': {'from': '10:22', 'to': '16:22', 'hoursBack': 2, 'hoursAhead': 4}, 'trains': [{'train': {'number': '12919', 'name': 'Malwa SF Express', 'type': 'Superfast Express', 'source': 'DADN', 'destination': 'SVDK', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 7, 'arrival': '12:05', 'departure': '12:15', 'day': 1, 'departureDay': 1, 'distance': 21.1, 'isHalt': True, 'platform': '4'}, 'live': {'type': 'at-station', 'startDate': '2026-12-18', 'expectedArrivalTime': '2026-12-18T12:14:00+05:30', 'expectedDepartureTime': '2026-12-18T12:24:00+05:30', 'delayMinutes': 9}}, {'train': {'number': '19344', 'name': 'Penchvalley Express', 'type': 'Mail/Express', 'source': 'NIR', 'destination': 'INDB', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 96, 'arrival': '12:45', 'departure': None, 'day': 2, 'departureDay': 2, 'distance': 693.2, 'isHalt': True, 'platform': '1'}, 'live': {'type': 'upcoming', 'startDate': '2026-12-17', 'expectedArrivalTime': '2026-12-18T12:31:00+05:30', 'delayMinutes': -14}}, {'train': {'number': '79314', 'name': 'Ratlam - Dr. Ambedkar Nagar DEMU', 'type': 'DEMU', 'source': 'RTM', 'destination': 'DADN', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 17, 'arrival': '12:40', 'departure': '12:50', 'day': 1, 'departureDay': 1, 'distance': 122.5, 'isHalt': True, 'platform': '4'}, 'live': {'type': 'upcoming', 'startDate': '2026-12-18', 'expectedArrivalTime': '2026-12-18T12:53:00+05:30', 'expectedDepartureTime': '2026-12-18T13:03:00+05:30', 'delayMinutes': 13}}, {'train': {'number': '19343', 'name': 'Penchvalley Express', 'type': 'Mail/Express', 'source': 'INDB', 'destination': 'NIR', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 1, 'arrival': None, 'departure': '13:15', 'day': 1, 'departureDay': 1, 'distance': 0, 'isHalt': True, 'platform': '5'}, 'live': {'type': 'not-started', 'startDate': '2026-12-18', 'expectedDepartureTime': '2026-12-18T13:15:00+05:30', 'delayMinutes': 0}}, {'train': {'number': '12920', 'name': 'Malwa SF Express', 'type': 'Superfast Express', 'source': 'SVDK', 'destination': 'DADN', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 234, 'arrival': '13:35', 'departure': '13:45', 'day': 2, 'departureDay': 2, 'distance': 1618.4, 'isHalt': True, 'platform': '4'}, 'live': {'type': 'upcoming', 'startDate': '2026-12-17', 'expectedArrivalTime': '2026-12-18T13:51:00+05:30', 'expectedDepartureTime': '2026-12-18T14:01:00+05:30', 'delayMinutes': 16}}, {'train': {'number': '09079', 'name': 'Indore Special Fare AC SF Special', 'type': 'Train on Demand', 'source': 'MMCT', 'destination': 'INDB', 'runDays': ['tue', 'thu', 'sun']}, 'stop': {'sequence': 147, 'arrival': '13:00', 'departure': None, 'day': 2, 'departureDay': 2, 'distance': 830.6, 'isHalt': True, 'platform': '1'}, 'live': {'type': 'upcoming', 'startDate': '2026-12-17', 'expectedArrivalTime': '2026-12-18T14:10:00+05:30', 'delayMinutes': 70}}, {'train': {'number': '22983', 'name': 'Indore Intercity SF Express', 'type': 'Superfast Express', 'source': 'KOTA', 'destination': 'INDB', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 51, 'arrival': '14:15', 'departure': None, 'day': 1, 'departureDay': 1, 'distance': 433, 'isHalt': True, 'platform': '6'}, 'live': {'type': 'upcoming', 'startDate': '2026-12-18', 'expectedArrivalTime': '2026-12-18T14:27:00+05:30', 'delayMinutes': 12}}, {'train': {'number': '79313', 'name': 'Dr. Ambedkar Nagar - Ratlam DEMU', 'type': 'DEMU', 'source': 'DADN', 'destination': 'RTM', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 7, 'arrival': '15:00', 'departure': '15:05', 'day': 1, 'departureDay': 1, 'distance': 21.1, 'isHalt': True, 'platform': '1'}, 'live': {'type': 'not-started', 'startDate': '2026-12-18', 'expectedArrivalTime': '2026-12-18T15:00:00+05:30', 'expectedDepartureTime': '2026-12-18T15:05:00+05:30', 'delayMinutes': 0}}, {'train': {'number': '79306', 'name': 'Ratlam - Dr. Ambedkar Nagar DEMU', 'type': 'DEMU', 'source': 'RTM', 'destination': 'DADN', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 17, 'arrival': '15:30', 'departure': '15:35', 'day': 1, 'departureDay': 1, 'distance': 122.5, 'isHalt': True, 'platform': '2'}, 'live': {'type': 'not-started', 'startDate': '2026-12-18', 'expectedArrivalTime': '2026-12-18T15:30:00+05:30', 'expectedDepartureTime': '2026-12-18T15:35:00+05:30', 'delayMinutes': 0}}, {'train': {'number': '22984', 'name': 'Kota InterCity SF Express', 'type': 'Superfast Express', 'source': 'INDB', 'destination': 'KOTA', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 1, 'arrival': None, 'departure': '15:35', 'day': 1, 'departureDay': 1, 'distance': 0, 'isHalt': True, 'platform': '5'}, 'live': {'type': 'not-started', 'startDate': '2026-12-18', 'expectedDepartureTime': '2026-12-18T15:35:00+05:30', 'delayMinutes': 0}}, {'train': {'number': '20155', 'name': 'New Delhi SF Express', 'type': 'Superfast Express', 'source': 'DADN', 'destination': 'NDLS', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 7, 'arrival': '15:50', 'departure': '16:00', 'day': 1, 'departureDay': 1, 'distance': 21.1, 'isHalt': True, 'platform': '1'}, 'live': {'type': 'not-started', 'startDate': '2026-12-18', 'expectedArrivalTime': '2026-12-18T15:50:00+05:30', 'expectedDepartureTime': '2026-12-18T16:00:00+05:30', 'delayMinutes': 0}}, {'train': {'number': '18233', 'name': 'Narmada Express', 'type': 'Mail/Express', 'source': 'INDB', 'destination': 'BSP', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 1, 'arrival': None, 'departure': '16:10', 'day': 1, 'departureDay': 1, 'distance': 0, 'isHalt': True, 'platform': '6'}, 'live': {'type': 'not-started', 'startDate': '2026-12-18', 'expectedDepartureTime': '2026-12-18T16:10:00+05:30', 'delayMinutes': 0}}, {'train': {'number': '11703', 'name': 'Dr. Ambedkar Nagar Express', 'type': 'Mail/Express', 'source': 'REWA', 'destination': 'DADN', 'runDays': ['tue', 'thu', 'sun']}, 'stop': {'sequence': 104, 'arrival': '14:15', 'departure': '14:25', 'day': 2, 'departureDay': 2, 'distance': 809.7, 'isHalt': True, 'platform': '1'}, 'live': {'type': 'upcoming', 'startDate': '2026-12-17', 'expectedArrivalTime': '2026-12-18T16:35:00+05:30', 'expectedDepartureTime': '2026-12-18T16:45:00+05:30', 'delayMinutes': 140}}, {'train': {'number': '20156', 'name': 'Dr. Ambedkar Nagar SF Express', 'type': 'Superfast Express', 'source': 'NDLS', 'destination': 'DADN', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 115, 'arrival': '12:00', 'departure': '12:10', 'day': 2, 'departureDay': 2, 'distance': 826.1, 'isHalt': True, 'platform': '2'}, 'live': {'type': 'departed', 'startDate': '2026-12-17', 'departedAt': '2026-12-18T12:16:00+05:30', 'expectedArrivalTime': '2026-12-18T12:05:00+05:30', 'expectedDepartureTime': '2026-12-18T12:15:00+05:30', 'delayMinutes': 6}}, {'train': {'number': '14115', 'name': 'Prayagraj Express', 'type': 'Mail/Express', 'source': 'DADN', 'destination': 'PRYJ', 'runDays': ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}, 'stop': {'sequence': 7, 'arrival': '11:50', 'departure': '12:00', 'day': 1, 'departureDay': 1, 'distance': 21.1, 'isHalt': True, 'platform': '1'}, 'live': {'type': 'departed', 'startDate': '2026-12-18', 'departedAt': '2026-12-18T12:14:00+05:30', 'expectedArrivalTime': '2026-12-18T12:04:00+05:30', 'expectedDepartureTime': '2026-12-18T12:14:00+05:30', 'delayMinutes': 14}}], 'count': 15}, 'meta': {'timestamp': '2026-12-18T12:22:25+05:30', 'traceId': 'a546b90b-c745-42b5-95a2-12b113a15e82', 'source': 'hybrid', 'executionTime': 26}}
     trains = json_response["data"]["trains"]
     return trains
+
+# This to be used when the user enters his trip 1st time
+@app.get("/add")
+async def add_trip(station_code, train_1, train_2):
+    if train_1 == train_2:
+        return {"error":"entered same train numbers"}
+    response = requests.get(url + f"stations/{station_code}/live", headers=headers)
+    json_response = response.json()
+    station_info = json_response["data"]["station"]
+    trains_info = json_response["data"]["trains"]
+    check = check_train_and_station(train_1, train_2, trains_info)
+    if "error" in check[0]:
+        return {"error":check[0]}
+    train1_info, train2_info = check
+    return {"station": station_info, "trains": [train1_info, train2_info]}
+
+# This to be used to keep updating user's trip information
+@app.get("/trainandstation")
+async def station_and_train_data(station_code, train_1, train_2):
+    if train_1 == train_2:
+            return {"error":"entered same train numbers"}
+    response = requests.get(url + f"stations/{station_code}/live", headers=headers)
+    json_response = response.json()
+    station_info = json_response["data"]["station"]
+    trains_info = json_response["data"]["trains"]
+    train1_info, train2_info = get_train_and_station(train_1, train_2, trains_info)
+    return {"station": station_info, "trains": [train1_info, train2_info]}
 
 if __name__ == "__main__":
     import uvicorn
