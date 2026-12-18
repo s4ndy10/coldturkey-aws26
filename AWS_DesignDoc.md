@@ -115,7 +115,7 @@ After the update, keep the selected route visible alongside “Take the 10:50 co
 
 Saif owns the public repository, README, writeup and video under three minutes. A 2:40 recording can spend 25 seconds on the student's connection, 35 on the normal timetable, 50 on the fog update and decision, 30 on the Lambda and DynamoDB evidence, and 20 on the benchmark and simulation limits. README must include local startup, fixture provenance, deployment and cleanup steps, test command, team credits and the measured comparison. [Winter Hacks event brief](https://www.wemakedevs.org/aws/winter)
 
-### 9. Paste this into the coding agent
+### 9. Paste this into the coding agent-
 
 > Read WinterRoute_Design.md and inspect the repository. Implement the section 3 fixture and the smallest end-to-end evaluation first. Keep the engine pure, export examples for the frontend, and make the exact 5%, 75% and 15% checks pass. Then wire saved journeys, replayable disruptions and explicit alternative selection through the AWS API. Work in the paths owned by the assigned teammate and coordinate shared schema changes. Report commands run, observed test results and any remaining deployment dependencies. Use only labeled simulated data for the demo.
 
