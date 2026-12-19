@@ -9,6 +9,16 @@ load_dotenv()
 API_KEY = os.getenv("API_KEY")
 app = FastAPI()
 
+from fastapi.middleware.cors import CORSMiddleware
+
+# Allow the frontend (Vite dev server + any deployed origin set via env) to call the API
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 url = "https://api.railradar.in/v1/"
 
 headers = {"Authorization": f"Bearer {API_KEY}"}
