@@ -15,6 +15,8 @@ Built for **WeMakeDevs × AWS Winter Hacks 2026** (17–20 December 2026) on AWS
 
 Homepage
 ![Homepage](images/i1.png)
+Toggle for light mode
+![Light mode](images/i6.png)
 Search for station by city
 ![Search station](images/i2.png)
 Select trains
