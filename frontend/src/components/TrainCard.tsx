@@ -39,7 +39,7 @@ export function TrainCard({ role, number, data }: Props) {
   const title = role === 'arriving' ? 'You arrive on' : 'You connect to'
   if (!data) {
     return (
-      <article className="card train-card missing">
+      <article className={`card train-card ${role} missing`}>
         <p className="eyebrow">{title}</p>
         <h3>Train {number}</h3>
         <p className="muted">Not in the station's live window right now (it may have already left, or not be due yet).</p>
@@ -52,7 +52,7 @@ export function TrainCard({ role, number, data }: Props) {
   const dep = departureTimes(data)
 
   return (
-    <article className="card train-card">
+    <article className={`card train-card ${role}`}>
       <p className="eyebrow">{title}</p>
       <h3>
         {train.name} <span className="muted num">#{train.number}</span>

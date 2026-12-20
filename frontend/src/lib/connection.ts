@@ -1,4 +1,4 @@
-import type { TrainAtStation } from '../types'
+import type { RiskLevel, RiskResponse, TrainAtStation } from '../types'
 import { arrivalTimes, departureTimes, minutesBetween } from './time'
 
 export type ConnectionStatus = 'comfortable' | 'tight' | 'at-risk' | 'missed' | 'unknown'
@@ -11,6 +11,10 @@ export interface ConnectionInfo {
   liveBufferMin: number | null
   /** Extra delay on train 1 that can still be absorbed after the walk between platforms. */
   slackMin: number | null
+  /** Minutes needed to change platforms (from the backend); null until both platforms are known. */
+  transferMinutes: number | null
+  /** Backend risk (from /calculaterisk), when platforms are known. */
+  risk: RiskResponse | null
   message: string
 }
 
@@ -22,14 +26,28 @@ export const STATUS_LABEL: Record<ConnectionStatus, string> = {
   unknown: 'Unknown',
 }
 
-const TIGHT_THRESHOLD = 10 // minutes of spare slack below which we call it tight
+const RISK_STATUS: Record<RiskLevel, ConnectionStatus> = {
+  'Very low': 'comfortable',
+  Low: 'comfortable',
+  Medium: 'tight',
+  High: 'at-risk',
+  'Very high': 'at-risk',
+}
 
 export function evaluateConnection(
   t1: TrainAtStation | null,
   t2: TrainAtStation | null,
-  transferMinutes: number,
+  risk: RiskResponse | null = null,
 ): ConnectionInfo {
-  const empty = { arrive: null, depart: null, scheduledBufferMin: null, liveBufferMin: null, slackMin: null }
+  const empty = {
+    arrive: null,
+    depart: null,
+    scheduledBufferMin: null,
+    liveBufferMin: null,
+    slackMin: null,
+    transferMinutes: null,
+    risk: null,
+  }
   if (!t1 || !t2) {
     return {
       ...empty,
@@ -58,26 +76,40 @@ export function evaluateConnection(
 
   const scheduledBufferMin = minutesBetween(arriveSched, d.scheduled)
   const liveBufferMin = minutesBetween(arrive, d.expected)
-  const slackMin = liveBufferMin - transferMinutes
+  const base = { arrive, depart: d.expected, scheduledBufferMin, liveBufferMin }
 
-  let status: ConnectionStatus
-  let message: string
   if (t2.live.type === 'departed' && t1.live.type !== 'departed' && t1.live.type !== 'at-station') {
-    status = 'missed'
-    message = `Train ${t2.train.number} has already departed.`
-  } else if (liveBufferMin < 0) {
-    status = 'missed'
-    message = `Train ${t1.train.number} is expected after ${t2.train.number} leaves.`
-  } else if (slackMin < 0) {
-    status = 'at-risk'
-    message = `Only ${liveBufferMin} min to change trains — less than the ${transferMinutes} min you need.`
-  } else if (slackMin < TIGHT_THRESHOLD) {
-    status = 'tight'
-    message = `You need ${transferMinutes} min to transfer. Any further delay over ${slackMin} min would make you miss ${t2.train.number}.`
-  } else {
-    status = 'comfortable'
-    message = `You need ${transferMinutes} min to transfer. ${t1.train.number} can absorb another ${slackMin} min of delay.`
+    return { ...base, slackMin: null, transferMinutes: null, risk, status: 'missed', message: `Train ${t2.train.number} has already departed.` }
+  }
+  if (liveBufferMin < 0) {
+    return {
+      ...base,
+      slackMin: null,
+      transferMinutes: null,
+      risk,
+      status: 'missed',
+      message: `Train ${t1.train.number} is expected after ${t2.train.number} leaves.`,
+    }
   }
 
-  return { status, arrive, depart: d.expected, scheduledBufferMin, liveBufferMin, slackMin, message }
+  // Walking time comes only from the backend's platform-based calculation.
+  if (!risk) {
+    return {
+      ...base,
+      slackMin: null,
+      transferMinutes: null,
+      risk: null,
+      status: 'unknown',
+      message: `You'll have ${liveBufferMin} min between trains. Risk will be calculated once both platforms are announced.`,
+    }
+  }
+
+  const transferMinutes = Math.max(0, Math.round(liveBufferMin - risk.time_left_after_transfer_minutes))
+  const slackMin = Math.round(risk.time_left_after_transfer_minutes)
+  const message =
+    slackMin < 0
+      ? `Only ${liveBufferMin} min to change trains — less than the ~${transferMinutes} min the platform change takes.`
+      : `The platform change takes ~${transferMinutes} min. A further delay over ${slackMin} min on ${t1.train.number} would make you miss ${t2.train.number}.`
+
+  return { ...base, slackMin, transferMinutes, risk, status: RISK_STATUS[risk.risk], message }
 }

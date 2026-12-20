@@ -28,10 +28,11 @@ def fetch_station_live_data(station_code):
         response = requests.get(
             url + f"stations/{station_code}/live",
             headers=headers,
+            timeout=10,
         )
         response.raise_for_status()
     except requests.HTTPError as exc:
-        status_code = exc.response.status_code if exc.response else "unknown"
+        status_code = exc.response.status_code if exc.response is not None else "unknown"
         raise HTTPException(
             status_code=502,
             detail=f"RailRadar API returned HTTP {status_code}",
@@ -73,13 +74,17 @@ def check_train_and_station(train_1, train_2, trains_info):
     if not train2_info:
         return "error: train 2 not found", ""
     
-    exp_arr_time = train1_info["live"]["expectedArrivalTime"]
-    exp_dep_time = train2_info["live"]["expectedDepartureTime"]
-    delay_min1 = train1_info["live"]["delayMinuites"]
-    delay_min2 = train2_info["live"]["delayMinuites"]
+    exp_arr_time = train1_info["live"].get("expectedArrivalTime")
+    exp_dep_time = train2_info["live"].get("expectedDepartureTime")
+    if not exp_arr_time:
+        return "error: train 1 does not arrive at this station", ""
+    if not exp_dep_time:
+        return "error: train 2 does not depart from this station", ""
+    delay_min1 = train1_info["live"].get("delayMinutes", 0)
+    delay_min2 = train2_info["live"].get("delayMinutes", 0)
 
-    arr_time = datetime.fromisoformat(exp_arr_time)-timedelta(minutes=delay_min1)
-    dep_time = datetime.fromisoformat(exp_dep_time)-timedelta(minuites=delay_min2)
+    arr_time = datetime.fromisoformat(exp_arr_time) - timedelta(minutes=delay_min1)
+    dep_time = datetime.fromisoformat(exp_dep_time) - timedelta(minutes=delay_min2)
     if arr_time >= dep_time:
         return "error: arrival time is after departure time",""
     return train1_info, train2_info
@@ -119,7 +124,7 @@ async def station_and_train_data(station_code, train_1, train_2):
     return {"station": station_info, "trains": [train1_info, train2_info]}
 
 @app.get("/calculaterisk")
-async def calculaterisk(arrival_text, departure_text, from_platform, to_platform):
+async def calculaterisk(arrival_text: str, departure_text: str, from_platform: int, to_platform: int):
     arrival = datetime.fromisoformat(arrival_text)
     departure = datetime.fromisoformat(departure_text)
     gap_minutes = (departure - arrival).total_seconds() / 60
@@ -135,7 +140,7 @@ async def calculaterisk(arrival_text, departure_text, from_platform, to_platform
         route = "shared_island"
     else:
         route = "stairs"
-        transfer_time = 3 + 2 * (abs(from_platform, to_platform))
+        transfer_time = 3 + 2 * abs(from_platform - to_platform)
 
     margin = gap_minutes - transfer_time
     risk_index = round(max(0, min(100, 75 - 5 * margin)))
@@ -153,7 +158,7 @@ async def calculaterisk(arrival_text, departure_text, from_platform, to_platform
     return {
         "route": route,
         "time_left_after_transfer_minutes": margin,
-        "risk_index": round(max(0, min(100, risk_index)), 1),
+        "risk_index": risk_index,
         "risk": risk,
     }
 
