@@ -1,4 +1,4 @@
-# Reindeers
+# Rayleigh
 
 Live status for your train change. Enter the station where you change trains, the train you arrive on and the one you need to catch. The app tracks both in near real time and tells you whether the connection is still makeable.
 
