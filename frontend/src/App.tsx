@@ -3,6 +3,7 @@ import { TrainCard } from './components/TrainCard'
 import { ThemeToggle } from './components/ThemeToggle'
 import { TripForm } from './components/TripForm'
 import { evaluateConnection } from './lib/connection'
+import { DEMO_SCENARIOS } from './lib/demo'
 import { formatDate, formatTime } from './lib/time'
 import { useRisk } from './useRisk'
 import { useTheme } from './useTheme'
@@ -12,7 +13,7 @@ import './App.css'
 function App() {
   const { trip, data, busy, error, updatedAt, start, refresh, clear } = useTrip()
   const [t1, t2] = data?.trains ?? [null, null]
-  const risk = useRisk(t1, t2)
+  const risk = useRisk(t1, t2, trip?.mock)
   const { theme, toggle } = useTheme()
 
   return (
@@ -41,6 +42,25 @@ function App() {
             {error}
           </p>
         )}
+        {(!trip || trip.mock) && (
+          <section className="card trip-form" aria-label="Judge demo">
+            <h2>Try the demo — available anytime</h2>
+            <p className="muted">Explore a simulated Indore connection. No backend or live train availability needed.</p>
+            <div className="actions">
+              {DEMO_SCENARIOS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  className={id === 'on-track' ? 'primary' : 'ghost'}
+                  disabled={busy}
+                  aria-pressed={trip?.mock && trip.scenario === id}
+                  onClick={() => void start({ stationCode: 'INDB', train1: '12919', train2: '19343', mock: true, scenario: id })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {trip && (
           <>
@@ -61,7 +81,7 @@ function App() {
               </div>
             </section>
 
-            {trip.mock && <p className="banner info">Showing sample data from a fixed Indore Jn snapshot, not live.</p>}
+            {trip.mock && <p className="banner info"><strong>Sample data — not live.</strong> Simulated times are relative to when you load or refresh the demo. Risk is calculated locally. Choose New trip to use live tracking.</p>}
 
             {error && (
               <p className="banner error" role="alert">
@@ -92,7 +112,7 @@ function App() {
         )}
       </main>
 
-      <footer className="muted small">Live data via RailRadar · times in IST</footer>
+      <footer className="muted small">{trip?.mock ? 'Simulated demo data' : 'Live data via RailRadar'} · times in IST</footer>
     </div>
   )
 }

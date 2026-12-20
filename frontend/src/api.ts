@@ -1,4 +1,4 @@
-import type { RiskResponse, TrainAtStation, TripResponse } from './types'
+import type { RiskResponse, StationLiveResponse, TrainAtStation, TripResponse } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000').replace(/\/$/, '')
 
@@ -36,6 +36,10 @@ async function get<T>(path: string, params: Record<string, string>): Promise<T> 
 /** First-time trip creation — backend validates both trains and their order. */
 export function addTrip(station: string, train1: string, train2: string) {
   return get<TripResponse>('/add', { station_code: station, train_1: train1, train_2: train2 })
+}
+
+export function findStationTrains(station: string) {
+  return get<StationLiveResponse>(`/stations/${encodeURIComponent(station)}/live`, {})
 }
 
 /** Polling refresh — no validation, either train may be null once it leaves the live window. */

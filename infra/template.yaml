@@ -27,7 +27,7 @@ Parameters:
     AllowedPattern: '\d{5}'
   CorsOrigins:
     Type: String
-    Default: http://localhost:5173,http://127.0.0.1:5173,http://rayleigh-frontend.s3-website.ap-south-1.amazonaws.com
+    Default: http://localhost:5173,http://127.0.0.1:5173,http://rayleigh-frontend.s3-website.ap-south-1.amazonaws.com,http://coldturkey-frontend-2026.s3-website.ap-south-1.amazonaws.com
     Description: Comma-separated frontend origins, without spaces or trailing slashes
   AlertEmail:
     Type: String

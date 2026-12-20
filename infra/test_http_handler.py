@@ -59,6 +59,37 @@ class HttpTests(unittest.TestCase):
         result = adapter.handler(event("/"), None)
         self.assertEqual(result["statusCode"], 422)
 
+    def test_live_station_normalizes_code_and_preserves_empty_results(self):
+        payload = {
+            "data": {"station": {"code": "INDB", "name": "Indore Jn"}, "trains": [],
+                     "window": {"from": "10:00", "to": "16:00"}},
+            "meta": {"timestamp": "2026-12-20T12:00:00+05:30"},
+        }
+        with patch("backend_app.fetch_station_live_data", return_value=payload) as fetch:
+            result = adapter.handler(event("/stations/indb/live"), None)
+            fetch.assert_called_once_with("INDB")
+        self.assertEqual(result["statusCode"], 200)
+        body = json.loads(result["body"])
+        self.assertEqual(body["trains"], [])
+        self.assertEqual(body["window"], payload["data"]["window"])
+        self.assertEqual(body["updated_at"], payload["meta"]["timestamp"])
+
+    def test_live_station_rejects_invalid_code_without_provider_call(self):
+        with patch("backend_app.requests.get") as fetch:
+            result = adapter.handler(event("/stations/!/live"), None)
+        self.assertEqual(result["statusCode"], 422)
+        fetch.assert_not_called()
+
+    def test_provider_error_payload_has_browser_readable_error(self):
+        with patch("backend_app.requests.get") as fetch:
+            fetch.return_value.json.return_value = {"success": False, "error": "unavailable"}
+            result = adapter.handler(event("/stations/INDB/live", headers={
+                "origin": "http://localhost:5173",
+            }), None)
+        self.assertEqual(result["statusCode"], 502)
+        self.assertIn("station data", json.loads(result["body"])["detail"])
+        self.assertEqual(result["headers"]["access-control-allow-origin"], "http://localhost:5173")
+
     def test_browser_preflight(self):
         result = adapter.handler(event("/", method="OPTIONS", headers={
             "origin": "http://localhost:5173",

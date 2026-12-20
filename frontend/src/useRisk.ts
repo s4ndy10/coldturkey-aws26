@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { calculateRisk } from './api'
+import { demoRisk } from './lib/demo'
 import { arrivalTimes, departureTimes } from './lib/time'
 import type { RiskResponse, TrainAtStation } from './types'
 
@@ -30,7 +31,7 @@ export function riskInputs(t1: TrainAtStation | null, t2: TrainAtStation | null)
  * Asks the backend for a platform-aware risk whenever the expected times or platforms change.
  * Results are keyed by their inputs, so stale answers are never shown for new inputs.
  */
-export function useRisk(t1: TrainAtStation | null, t2: TrainAtStation | null) {
+export function useRisk(t1: TrainAtStation | null, t2: TrainAtStation | null, demo = false) {
   const inputs = riskInputs(t1, t2)
   const key = inputs
     ? `${inputs.arrival.getTime()}|${inputs.departure.getTime()}|${inputs.fromPlatform}|${inputs.toPlatform}`
@@ -38,7 +39,7 @@ export function useRisk(t1: TrainAtStation | null, t2: TrainAtStation | null) {
   const [state, setState] = useState<{ key: string; risk: RiskResponse | null; error: string | null } | null>(null)
 
   useEffect(() => {
-    if (!key || !inputs) return
+    if (demo || !key || !inputs) return
     let cancelled = false
     calculateRisk(inputs.arrival, inputs.departure, inputs.fromPlatform, inputs.toPlatform)
       .then((risk) => !cancelled && setState({ key, risk, error: null }))
@@ -48,9 +49,19 @@ export function useRisk(t1: TrainAtStation | null, t2: TrainAtStation | null) {
     }
     // inputs is derived from key; key captures every value that matters
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, demo])
 
   const current = state && state.key === key ? state : null
+  if (demo) {
+    return {
+      risk: inputs ? demoRisk(inputs.arrival, inputs.departure, inputs.fromPlatform, inputs.toPlatform) : null,
+      error: null,
+      loading: false,
+      available: inputs !== null,
+      fromPlatform: inputs?.fromPlatform ?? null,
+      toPlatform: inputs?.toPlatform ?? null,
+    }
+  }
   return {
     risk: current?.risk ?? null,
     error: current?.error ?? null,

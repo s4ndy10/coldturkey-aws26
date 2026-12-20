@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { addTrip, mockTrip, refreshTrip } from './api'
+import { addTrip, refreshTrip } from './api'
+import { demoTrip } from './lib/demo'
 import type { SavedTrip, TripResponse } from './types'
 
 const STORAGE_KEY = 'coldturkey.trip'
@@ -27,8 +28,8 @@ export function useTrip() {
     setBusy(true)
     setError(null)
     try {
-      const res = t.mock ? await mockTrip(t.stationCode, t.train1, t.train2) : await addTrip(t.stationCode, t.train1, t.train2)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(t))
+      const res = t.mock ? demoTrip(t.scenario) : await addTrip(t.stationCode, t.train1, t.train2)
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(t)) } catch { /* Keep working without storage. */ }
       setTrip(t)
       setData(res)
       setUpdatedAt(new Date())
@@ -46,7 +47,7 @@ export function useTrip() {
     setBusy(true)
     try {
       const res = trip.mock
-        ? await mockTrip(trip.stationCode, trip.train1, trip.train2)
+        ? demoTrip(trip.scenario)
         : await refreshTrip(trip.stationCode, trip.train1, trip.train2)
       setData(res)
       setUpdatedAt(new Date())
@@ -60,7 +61,7 @@ export function useTrip() {
   }, [trip])
 
   const clear = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY)
+    try { localStorage.removeItem(STORAGE_KEY) } catch { /* Storage may be disabled. */ }
     setTrip(null)
     setData(null)
     setError(null)
@@ -75,9 +76,9 @@ export function useTrip() {
   // Restore a saved trip on load (no data yet), then poll while the tab is visible.
   // Mock mode disables polling since sample data is static.
   useEffect(() => {
-    if (!trip || trip.mock) return
+    if (!trip) return
     const first = hasData.current ? undefined : window.setTimeout(() => void refresh(), 0)
-    const id = window.setInterval(() => {
+    const id = trip.mock ? undefined : window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh()
     }, POLL_MS)
     return () => {

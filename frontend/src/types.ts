@@ -51,11 +51,19 @@ export interface TripResponse {
   trains: [TrainAtStation | null, TrainAtStation | null]
 }
 
+export interface StationLiveResponse {
+  station: Station
+  trains: TrainAtStation[]
+  window?: { from?: string; to?: string; hoursBack?: number; hoursAhead?: number } | null
+  updated_at?: string | null
+}
+
 export interface SavedTrip {
   stationCode: string
   train1: string
   train2: string
   mock: boolean
+  scenario?: 'on-track' | 'tight' | 'missed'
 }
 
 export type RiskLevel = 'Very low' | 'Low' | 'Medium' | 'High' | 'Very high'

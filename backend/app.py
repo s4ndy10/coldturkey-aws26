@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 import os
+import re
 from dotenv import load_dotenv
 import requests
 import uvicorn
@@ -44,12 +45,31 @@ def fetch_station_live_data(station_code):
         ) from exc
 
     try:
-        return response.json()
+        payload = response.json()
     except ValueError as exc:
         raise HTTPException(
             status_code=502,
             detail="RailRadar API returned invalid JSON",
         ) from exc
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, dict) or not isinstance(data.get("station"), dict) or not isinstance(data.get("trains"), list):
+        raise HTTPException(502, "RailRadar did not return station data. Please try again.")
+    return payload
+
+
+@app.get("/stations/{station_code}/live")
+def station_trains(station_code: str):
+    code = station_code.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{2,10}", code):
+        raise HTTPException(422, "Enter a valid station code, such as INDB.")
+    payload = fetch_station_live_data(code)
+    data = payload["data"]
+    return {
+        "station": data["station"],
+        "trains": data["trains"],
+        "window": data.get("window"),
+        "updated_at": payload.get("meta", {}).get("timestamp"),
+    }
 
 
 def get_train_and_station(train_1, train_2, trains_info):
