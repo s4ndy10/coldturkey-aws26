@@ -1,6 +1,7 @@
 import { STATUS_LABEL, type ConnectionInfo } from '../lib/connection'
 import { formatDuration, formatTime } from '../lib/time'
 import type { RiskResponse } from '../types'
+import { RiskMeter } from './RiskMeter'
 
 const ICON: Record<ConnectionInfo['status'], string> = {
   comfortable: '✓',
@@ -53,14 +54,10 @@ export function ConnectionSummary({ info, platforms, riskLoading, riskError }: P
           <p className="eyebrow">Will I make my connection?</p>
           <h2>{heading}</h2>
         </div>
-        {info.risk && (
-          <div className="risk-index" title="Backend risk index, 0 (safe) to 100 (very likely to miss)">
-            <span className="risk-index-value">{info.risk.risk_index}</span>
-            <span className="muted small">/ 100 risk</span>
-          </div>
-        )}
       </div>
       <p>{message}</p>
+
+      {info.risk && info.status !== 'missed' && <RiskMeter risk={info.risk} />}
 
       {info.liveBufferMin != null && (
         <>

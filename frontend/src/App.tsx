@@ -16,9 +16,11 @@ function App() {
     <div className="app">
       <header className="top">
         <div className="brand">
-          <span className="logo" aria-hidden="true">
-            🚆
-          </span>
+          <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M7 23V13a6 6 0 0 1 6-6h12" className="logo-line-a" />
+            <path d="M13 23v-5a3 3 0 0 1 3-3h9" className="logo-line-b" />
+            <circle cx="25" cy="15" r="2.6" className="logo-dot" />
+          </svg>
           <div>
             <h1>Connection Tracker</h1>
             <p className="muted small">Live status for your train change</p>
