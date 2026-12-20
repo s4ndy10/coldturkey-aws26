@@ -1,32 +1,37 @@
 import { ConnectionSummary } from './components/ConnectionSummary'
 import { TrainCard } from './components/TrainCard'
+import { ThemeToggle } from './components/ThemeToggle'
 import { TripForm } from './components/TripForm'
 import { evaluateConnection } from './lib/connection'
 import { formatDate, formatTime } from './lib/time'
+import { useRisk } from './useRisk'
+import { useTheme } from './useTheme'
 import { useTrip } from './useTrip'
 import './App.css'
 
 function App() {
   const { trip, data, busy, error, updatedAt, start, refresh, clear } = useTrip()
   const [t1, t2] = data?.trains ?? [null, null]
+  const risk = useRisk(t1, t2)
+  const { theme, toggle } = useTheme()
 
   return (
     <div className="app">
       <header className="top">
         <div className="brand">
-          <span className="logo" aria-hidden="true">
-            🚆
-          </span>
-          <div>
-            <h1>Connection Tracker</h1>
-            <p className="muted small">Live status for your train change</p>
-          </div>
+          <img className="logo" src="/brand/rayleigh-mark.svg" alt="" />
+          <h1>
+            rayleigh<span className="brand-dot">.</span>
+          </h1>
         </div>
-        {trip && (
-          <button className="ghost" onClick={clear}>
-            New trip
-          </button>
-        )}
+        <div className="top-actions">
+          {trip && (
+            <button className="ghost" onClick={clear}>
+              New trip
+            </button>
+          )}
+          <ThemeToggle theme={theme} onToggle={toggle} />
+        </div>
       </header>
 
       <main>
@@ -69,7 +74,12 @@ function App() {
 
             {data && (
               <>
-                <ConnectionSummary info={evaluateConnection(t1, t2, trip.transferMinutes)} transferMinutes={trip.transferMinutes} />
+                <ConnectionSummary
+                  info={evaluateConnection(t1, t2, risk.risk)}
+                  platforms={{ from: risk.fromPlatform, to: risk.toPlatform }}
+                  riskLoading={risk.loading}
+                  riskError={risk.error}
+                />
                 <div className="trains">
                   <TrainCard role="arriving" number={trip.train1} data={t1} />
                   <TrainCard role="departing" number={trip.train2} data={t2} />

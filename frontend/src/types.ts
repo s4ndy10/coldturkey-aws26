@@ -55,6 +55,15 @@ export interface SavedTrip {
   stationCode: string
   train1: string
   train2: string
-  transferMinutes: number
   mock: boolean
+}
+
+export type RiskLevel = 'Very low' | 'Low' | 'Medium' | 'High' | 'Very high'
+
+/** Response of GET /calculaterisk */
+export interface RiskResponse {
+  route: 'same_platform' | 'shared_island' | 'stairs'
+  time_left_after_transfer_minutes: number
+  risk_index: number // 0–100
+  risk: RiskLevel
 }

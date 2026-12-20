@@ -1,5 +1,7 @@
 import { STATUS_LABEL, type ConnectionInfo } from '../lib/connection'
 import { formatDuration, formatTime } from '../lib/time'
+import type { RiskResponse } from '../types'
+import { RiskMeter } from './RiskMeter'
 
 const ICON: Record<ConnectionInfo['status'], string> = {
   comfortable: '✓',
@@ -9,7 +11,39 @@ const ICON: Record<ConnectionInfo['status'], string> = {
   unknown: '?',
 }
 
-export function ConnectionSummary({ info, transferMinutes }: { info: ConnectionInfo; transferMinutes: number }) {
+const ROUTE_LABEL: Record<RiskResponse['route'], string> = {
+  same_platform: 'Same platform',
+  shared_island: 'Across the island platform',
+  stairs: 'Via footbridge / stairs',
+}
+
+interface Props {
+  info: ConnectionInfo
+  platforms: { from: number | null; to: number | null }
+  riskLoading: boolean
+  riskError: string | null
+}
+
+export function ConnectionSummary({ info, platforms, riskLoading, riskError }: Props) {
+  // Times are known but there's no risk yet: either platforms aren't announced, the call is in flight, or it failed.
+  const awaitingRisk = info.status === 'unknown' && info.liveBufferMin != null
+  const heading =
+    info.risk && info.status !== 'missed'
+      ? `${info.risk.risk} risk`
+      : awaitingRisk
+        ? riskLoading
+          ? 'Calculating risk…'
+          : riskError
+            ? 'Risk unavailable'
+            : 'Waiting for platforms'
+        : STATUS_LABEL[info.status]
+  const message =
+    awaitingRisk && riskError
+      ? `You'll have ${info.liveBufferMin} min between trains. Couldn't calculate the risk: ${riskError}.`
+      : awaitingRisk && riskLoading
+        ? `You'll have ${info.liveBufferMin} min between trains.`
+        : info.message
+
   return (
     <section className={`card summary status-${info.status}`} aria-live="polite">
       <div className="summary-head">
@@ -18,10 +52,12 @@ export function ConnectionSummary({ info, transferMinutes }: { info: ConnectionI
         </span>
         <div>
           <p className="eyebrow">Will I make my connection?</p>
-          <h2>{STATUS_LABEL[info.status]}</h2>
+          <h2>{heading}</h2>
         </div>
       </div>
-      <p>{info.message}</p>
+      <p>{message}</p>
+
+      {info.risk && info.status !== 'missed' && <RiskMeter risk={info.risk} />}
 
       {info.liveBufferMin != null && (
         <>
@@ -40,7 +76,18 @@ export function ConnectionSummary({ info, transferMinutes }: { info: ConnectionI
             </div>
           </dl>
 
-          <Timeline arrive={info.arrive} depart={info.depart} bufferMin={info.liveBufferMin} transferMinutes={transferMinutes} />
+          {info.risk && platforms.from != null && platforms.to != null && (
+            <p className="muted small transfer-note">
+              Platform {platforms.from} → {platforms.to}: {ROUTE_LABEL[info.risk.route]}, about {info.transferMinutes} min.
+            </p>
+          )}
+
+          <Timeline
+            arrive={info.arrive}
+            depart={info.depart}
+            bufferMin={info.liveBufferMin}
+            transferMinutes={info.transferMinutes}
+          />
         </>
       )}
     </section>
@@ -56,10 +103,11 @@ function Timeline({
   arrive: Date | null
   depart: Date | null
   bufferMin: number
-  transferMinutes: number
+  transferMinutes: number | null
 }) {
-  const total = Math.max(bufferMin, transferMinutes, 1)
-  const walkPct = Math.min(100, (transferMinutes / total) * 100)
+  const walk = transferMinutes ?? 0
+  const total = Math.max(bufferMin, walk, 1)
+  const walkPct = Math.min(100, (walk / total) * 100)
   const bufferPct = Math.max(0, (bufferMin / total) * 100)
   return (
     <div className="timeline" aria-hidden="true">
@@ -71,7 +119,9 @@ function Timeline({
         <div className="bar-buffer" style={{ width: `${bufferPct}%` }} />
         <div className="bar-walk" style={{ width: `${walkPct}%` }} title="Transfer walk" />
       </div>
-      <p className="muted small">Shaded: the {transferMinutes} min you need to change platforms.</p>
+      {transferMinutes != null && (
+        <p className="muted small">Shaded: the {transferMinutes} min needed to change platforms.</p>
+      )}
     </div>
   )
 }
