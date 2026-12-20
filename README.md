@@ -246,3 +246,12 @@ Licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
 ## Credits
 
 Live train data by [RailRadar](https://api.railradar.in). Frontend scaffolded with [Vite](https://vite.dev).
+
+## Team Roles and Responsibilities
+
+| | |
+|---|---|
+| **Sandeep Balaji** | Team Lead, Backend Integration and AWS Deployment  |
+| **Rudransh Mathur** | Core backend logic and connection-risk algorithm |
+| **Mohamed Saif Ali** | Documentation,  project communication, and submission preparation |
+| **Ananya Sahani** | Frontend development and UI/UX |
