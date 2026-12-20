@@ -83,8 +83,8 @@ AWS Stack: coldturkey-backend-test (ap-south-1)
 | **Frontend build** | PASS | Production build OK |
 | **Frontend lint** | PASS | ESLint clean |
 | **CloudFormation** | PASS | UPDATE_COMPLETE |
-| **S3 Frontend URL** | PASS | http://coldturkey-frontend-2026.s3-website.ap-south-1.amazonaws.com |
-| **CORS for S3 origin** | PASS | Access-Control-Allow-Origin header returned |
+| **S3 Frontend URL** | PASS | http://rayleigh-frontend.s3-website.ap-south-1.amazonaws.com |
+| **CORS for S3 origin** | PASS | Access-Control-Allow-Origin header returned for rayleigh-frontend origin |
 
 ## Integration gaps / release blockers
 
