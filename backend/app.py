@@ -119,7 +119,7 @@ async def station_and_train_data(station_code, train_1, train_2):
     return {"station": station_info, "trains": [train1_info, train2_info]}
 
 @app.get("/calculaterisk")
-async def claculaterisk(arrival_text, departure_text, from_platform, to_platform):
+async def calculaterisk(arrival_text, departure_text, from_platform, to_platform):
     arrival = datetime.fromisoformat(arrival_text)
     departure = datetime.fromisoformat(departure_text)
     gap_minutes = (departure - arrival).total_seconds() / 60
@@ -160,6 +160,3 @@ async def claculaterisk(arrival_text, departure_text, from_platform, to_platform
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app)
-
-# alternative
-# searching by destination
