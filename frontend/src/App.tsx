@@ -3,12 +3,14 @@ import { TrainCard } from './components/TrainCard'
 import { TripForm } from './components/TripForm'
 import { evaluateConnection } from './lib/connection'
 import { formatDate, formatTime } from './lib/time'
+import { useRisk } from './useRisk'
 import { useTrip } from './useTrip'
 import './App.css'
 
 function App() {
   const { trip, data, busy, error, updatedAt, start, refresh, clear } = useTrip()
   const [t1, t2] = data?.trains ?? [null, null]
+  const risk = useRisk(t1, t2)
 
   return (
     <div className="app">
@@ -69,7 +71,12 @@ function App() {
 
             {data && (
               <>
-                <ConnectionSummary info={evaluateConnection(t1, t2, trip.transferMinutes)} transferMinutes={trip.transferMinutes} />
+                <ConnectionSummary
+                  info={evaluateConnection(t1, t2, risk.risk)}
+                  platforms={{ from: risk.fromPlatform, to: risk.toPlatform }}
+                  riskLoading={risk.loading}
+                  riskError={risk.error}
+                />
                 <div className="trains">
                   <TrainCard role="arriving" number={trip.train1} data={t1} />
                   <TrainCard role="departing" number={trip.train2} data={t2} />

@@ -92,3 +92,7 @@ button.link { border: 0; padding: 0; background: none; color: var(--accent); tex
   .stats dd { font-size: 1.05rem; }
   .refresh { width: 100%; justify-content: space-between; }
 }
+
+.summary-head .risk-index { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.risk-index-value { font-size: 1.8rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.transfer-note { margin-top: -2px; }
