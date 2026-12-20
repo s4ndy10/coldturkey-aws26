@@ -56,7 +56,7 @@ session. Inbox delivery is verified for this test.
 ## Deployment Notes & Frontend URL
 
 Frontend (sample/demo mode, no live API calls):
-- **S3 website**: http://coldturkey-frontend-2026.s3-website.ap-south-1.amazonaws.com
+- **S3 website**: http://rayleigh-frontend.s3-website.ap-south-1.amazonaws.com
 - CORS configured to allow this origin
 - Polling disabled in mock/sample mode
 
