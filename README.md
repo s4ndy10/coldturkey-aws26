@@ -7,7 +7,7 @@ Built for **WeMakeDevs × AWS Winter Hacks 2026** (17–20 December 2026) on AWS
 
 | | |
 |---|---|
-| ▶ **Try the app** | http://rayleigh-frontend.s3-website.ap-south-1.amazonaws.com |
+| ▶ **Try the app** | [http://rayleigh-frontend.s3-website.ap-south-1.amazonaws.com](http://coldturkey-frontend-2026.s3-website.ap-south-1.amazonaws.com/) |
 | 🔌 **Live API** | https://ezkyfel4m9.execute-api.ap-south-1.amazonaws.com ([`/health`](https://ezkyfel4m9.execute-api.ap-south-1.amazonaws.com/health), [`/monitoring/replay`](https://ezkyfel4m9.execute-api.ap-south-1.amazonaws.com/monitoring/replay)) |
 | 🎬 **Demo video** | https://youtu.be/T_vMczpsMts |
 | 📐 **Architecture** | [AWS architecture](#aws-architecture) |
