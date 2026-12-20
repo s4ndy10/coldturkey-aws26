@@ -1,138 +1,56 @@
 # Rayleigh
 
-Live status for your train change. Enter the station where you change trains, the train you arrive on and the one you need to catch. Rayleigh tracks both trains in near real time and gives you a 0–100 risk score for making the connection, based on the delays and the platforms involved.
+**Will you make your connection? Rayleigh tells you, live.**
+Enter the station where you change trains, the train you arrive on and the one you need to catch. Rayleigh tracks both trains in near real time and gives you a 0–100 risk score. The score accounts for current delays and for how far you have to walk between the two platforms.
 
-Live data comes from the [RailRadar API](https://api.railradar.in). Built for AWS Winter Hacks, December 2026.
+Built for **WeMakeDevs × AWS Winter Hacks 2026** (17–20 December 2026) on AWS in Mumbai (`ap-south-1`).
 
-## Live demo
+| | |
+|---|---|
+| ▶ **Try the app** | http://rayleigh-frontend.s3-website.ap-south-1.amazonaws.com |
+| 🔌 **Live API** | https://ezkyfel4m9.execute-api.ap-south-1.amazonaws.com ([`/health`](https://ezkyfel4m9.execute-api.ap-south-1.amazonaws.com/health), [`/monitoring/replay`](https://ezkyfel4m9.execute-api.ap-south-1.amazonaws.com/monitoring/replay)) |
+| 🎬 **Demo video** | [Add link] |
+| 📐 **Architecture** | [AWS architecture](#aws-architecture) |
+| ✅ **Verification report** | [infra/RELEASE_CHECK.md](infra/RELEASE_CHECK.md) |
 
-| What          | Link |
-|---------------|------|
-| Frontend      | http://rayleigh-frontend.s3-website.ap-south-1.amazonaws.com |
-| Backend API   | https://ezkyfel4m9.execute-api.ap-south-1.amazonaws.com (try `/health`) |
+Homepage
+![Homepage](images/i1.png)
+Search for station by city
+![Search station](images/i2.png)
+Select trains
+![Select trains](images/i4.png)
+Check risk
+![Check risk](images/i5.png)
 
-Both run in AWS Mumbai (`ap-south-1`). The frontend is served over plain HTTP from an S3 website.
+## The problem
 
-## Features
+You are travelling home for winter break on two trains. The first one runs late, and now you have to guess whether you'll still catch the second. Train apps show you each delay separately, so you have to do the sums yourself. They also ignore the part that decides many close connections: how long it takes to walk from platform 1 to platform 9 with a bag.
 
-- Track a connection from a station code plus an arriving train and a connecting train
-- Live status for both trains: scheduled vs. expected times, delay badge, platform, and whether each has departed
-- Platform-aware **risk score (0–100)** with a plain-language verdict (On track, Tight, At risk, Likely missed, Unknown)
-- Auto-refresh every minute while the tab is visible, plus a manual Refresh button
-- Keeps the last successful result on screen if an update fails, with a Retry link
-- Your trip is saved in the browser and restored on reload
-- Light and dark theme
-- AWS connection-alert demo: a scheduled Lambda checks one configured trip and emails an alert through SNS when the connection becomes critical (see [AWS architecture](#aws-architecture))
+## What Rayleigh does
 
-## Tech stack
+| | |
+|---|---|
+| 🚆 **Live status for both trains** | Scheduled vs. expected times, delay, platform, and whether each train has already departed. Data comes from the [RailRadar API](https://api.railradar.in). |
+| 🎯 **A risk score you can act on** | A 0–100 meter with a plain verdict: On track, Tight, At risk, Likely missed or Unknown. |
+| 🚶 **Platform-aware walking time** | The backend estimates the change from the two platforms: same platform, a shared island, or stairs. |
+| 🔄 **Stays fresh** | Refreshes every minute while the tab is visible, and keeps the last good result on screen if an update fails. |
+| 💾 **Remembers your trip** | Your trip is stored in your browser and restored on reload. |
+| 📧 **Connection alerts (demo)** | A scheduled Lambda checks one configured trip and emails you through SNS when the connection becomes critical. |
+| 🌗 **Light and dark theme** | Follows your system setting, with a toggle. |
 
-| Layer          | Tools                                                                 |
-|----------------|-----------------------------------------------------------------------|
-| Frontend       | React 19, TypeScript, Vite                                            |
-| Backend        | Python, FastAPI, Requests, python-dotenv                              |
-| Cloud          | AWS SAM, Lambda, API Gateway (HTTP API), DynamoDB, SNS, EventBridge Scheduler, Secrets Manager, CloudWatch, S3 |
-| Data           | RailRadar API                                                         |
+## Try it in 2 minutes (for judges)
 
-## Project structure
+1. Open the [app](http://rayleigh-frontend.s3-website.ap-south-1.amazonaws.com).
+2. Enter a station code and two train numbers that both stop there within the next few hours. RailRadar's live window covers about 2 hours back and 4 hours ahead. [Add a known-good example here, e.g. `INDB`, `22983`, `22984`.]
+3. Press **Track connection**. You'll see both trains, the risk meter, and a verdict. Press **Refresh** to re-check.
+4. Reload the page. Your trip is restored from browser storage.
+5. Open [`/monitoring/replay`](https://ezkyfel4m9.execute-api.ap-south-1.amazonaws.com/monitoring/replay). This shows the alert pipeline's saved result, a simulated critical connection that was stored in DynamoDB and emailed through SNS. It uses no RailRadar calls.
 
-```
-.
-├── backend/                     # FastAPI app
-│   ├── app.py
-│   └── requirements.txt
-├── frontend/                    # React + Vite app
-│   ├── src/
-│   │   ├── components/          # TripForm, TrainCard, ConnectionSummary, RiskMeter, ThemeToggle
-│   │   ├── lib/                 # connection.ts (status logic), time.ts (IST helpers)
-│   │   ├── api.ts               # backend calls
-│   │   ├── useTrip.ts           # trip state, polling, persistence
-│   │   ├── useRisk.ts           # fetches the risk score
-│   │   └── useTheme.ts
-│   └── .env.example
-├── infra/                       # AWS deployment (SAM) and tests
-│   ├── template.yaml            # all AWS resources
-│   ├── handler.py               # scheduled probe Lambda
-│   ├── http_handler.py          # FastAPI on Lambda via Mangum, plus /health and /monitoring
-│   ├── connection_monitor.py    # monitor Lambda: DynamoDB state and SNS alerts
-│   ├── build.py                 # builds the Lambda package
-│   ├── events/                  # sample test events (safe, critical, missing, live)
-│   ├── README.md
-│   ├── NOTIFICATION_DEMO.md
-│   └── RELEASE_CHECK.md
-└── AWS_DesignDoc.md             # original design brief
-```
+The alert email and `/monitoring/replay` data are **simulated** and labelled that way. The trip tracker itself uses real live data.
 
-## Getting started (run locally)
+## How the risk score works
 
-### Prerequisites
-
-- Python 3.10+
-- A current Node.js LTS
-- A RailRadar API key (all trip lookups are live)
-
-### 1. Backend
-
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-pip install uvicorn              # see Known issues
-```
-
-Create `backend/.env`:
-
-```
-API_KEY=your_railradar_api_key
-# Optional, comma-separated. Defaults to the Vite dev server origins.
-CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-```
-
-Start the server:
-
-```bash
-uvicorn app:app --reload
-```
-
-The API runs at `http://127.0.0.1:8000`, with interactive docs at `/docs`.
-
-### 2. Frontend
-
-```bash
-cd frontend
-npm install
-cp .env.example .env             # Windows: copy .env.example .env
-npm run dev
-```
-
-Open `http://localhost:5173`.
-
-`frontend/.env`:
-
-```
-# Base URL of the FastAPI backend (no trailing slash)
-VITE_API_URL=http://127.0.0.1:8000
-```
-
-To use the deployed API instead of a local backend, set `VITE_API_URL` to the API URL above.
-
-### Other frontend scripts
-
-| Command           | What it does                         |
-|-------------------|--------------------------------------|
-| `npm run build`   | Type-check and build for production  |
-| `npm run preview` | Preview the production build         |
-| `npm run lint`    | Run ESLint                           |
-
-## How it works
-
-1. **Create a trip.** The form calls `/add`, which checks that both trains stop at the station and that train 1 arrives before train 2 departs. The trip is saved to `localStorage` only after this succeeds.
-2. **Keep it fresh.** The app calls `/trainandstation` every 60 seconds (while the tab is visible) and on demand.
-3. **Score the connection.** The frontend sends both expected times and both platform numbers to `/calculaterisk` and shows the result as a risk meter and a status.
-
-### Risk score
-
-`/calculaterisk` estimates how long the walk between platforms takes, then compares it with the time you have.
+`/calculaterisk` estimates the walk between platforms, then compares it with the time you actually have:
 
 | Route                                           | Transfer time          |
 |-------------------------------------------------|------------------------|
@@ -155,63 +73,117 @@ risk index = 75 − 5 × margin, clamped to 0–100
 
 Two cases override the score: **Likely missed** (train 2 already left, or train 1 arrives after train 2 departs) and **Unknown** (a train is outside the live window, or a platform isn't announced yet).
 
-The platform pairs reflect one station's layout, so treat the transfer times as estimates, not official walking times.
+This is a simple rule-based estimate, not a validated railway model. The platform pairs reflect one station's layout.
 
-## API reference
+## How the alerts work
 
-| Method | Endpoint              | Query params                                                     | Description |
-|--------|-----------------------|------------------------------------------------------------------|-------------|
-| GET    | `/add`                | `station_code`, `train_1`, `train_2`                             | Validates a new trip and returns station info plus live data for both trains. |
-| GET    | `/trainandstation`    | `station_code`, `train_1`, `train_2`                             | Current live data for the trip. A train is `null` if it has left the live window. |
-| GET    | `/calculaterisk`      | `arrival_text`, `departure_text`, `from_platform`, `to_platform` | Risk score for a platform change. Times are ISO 8601, platforms are integers. Does not call RailRadar. |
-| GET    | `/`                   | `station_code`                                                   | Returns a fixed Indore Jn sample snapshot. Does not call RailRadar. |
-| GET    | `/health`             | none                                                             | Health check. Deployed API only. |
-| GET    | `/monitoring/{mode}`  | none                                                             | Latest saved monitor result, where `mode` is `live` or `replay`. Deployed API only. |
+One trip, set at deploy time (`StationCode`, `Train1`, `Train2`, `TransferMinutes`), is checked by a scheduled Lambda. Slack is the expected departure minus the expected arrival minus the transfer time:
 
-Example:
+| Slack | Result |
+|---|---|
+| Negative | **Critical** alert right away |
+| 0 to 5 minutes | **Warning**, only after two distinct fresh observations |
+| More than 5 minutes | **Safe**, and the alert state resets |
+| Missing or stale data | **Unknown**, and no alert |
 
-```
-GET /add?station_code=INDB&train_1=22983&train_2=22984
-```
+Guards against bad alerts:
+- Repeated provider timestamps don't count as new confirmation.
+- The same event ID is never processed twice, and the same severity never alerts twice.
+- A DynamoDB lock stops two monitor runs from overlapping.
+- Live checks are reused for 5 minutes and capped at 50 provider requests per month, to protect the RailRadar quota.
+- If SNS fails, the alert stays in an outbox and is retried.
 
-```json
-{
-  "station": { "code": "INDB", "name": "Indore Jn", "city": "Indore" },
-  "trains": [ { "...": "train 1 live data" }, { "...": "train 2 live data" } ]
-}
-```
+These rules are a demo policy, not a validated risk model.
 
-Validation failures come back as `{ "error": "..." }`. HTTP 502 means RailRadar was unreachable or returned bad data.
+## How AWS is used
+
+| Service | What it does in Rayleigh |
+|---|---|
+| **Amazon S3** (static website) | Hosts the React frontend |
+| **Amazon API Gateway** (HTTP API) | Public API in front of the backend, with throttling |
+| **AWS Lambda** ×3 | `HttpBackend` runs the FastAPI app through Mangum. `ConnectionMonitor` runs the alert logic. `BackendProbe` is a manual smoke test. |
+| **Amazon DynamoDB** (on-demand) | Saved assessments, alert state, a lock and a monthly usage counter. Records expire after 7 days. |
+| **Amazon SNS** | Emails the connection alert |
+| **Amazon EventBridge Scheduler** | Triggers the monitor on a schedule (off by default, enabled for short tests) |
+| **AWS Secrets Manager** | Holds the RailRadar API key. It is never placed in code or config files. |
+| **Amazon CloudWatch Logs** | Structured logs for every function |
+| **AWS SAM / CloudFormation** | The backend resources are defined in [`infra/template.yaml`](infra/template.yaml) |
 
 ## AWS architecture
 
+```mermaid
+flowchart LR
+  U([Traveller]) --> S3[S3 website<br/>React app]
+  S3 -->|HTTPS| API[API Gateway<br/>HTTP API]
+  API --> H[Lambda: HttpBackend<br/>FastAPI + Mangum]
+  H --> RR[(RailRadar API)]
+  SM[Secrets Manager] -.API key.-> H
+  SCH[EventBridge Scheduler] --> M[Lambda: ConnectionMonitor]
+  SM -.API key.-> M
+  M --> RR
+  M --> DDB[(DynamoDB<br/>assessments + alert state)]
+  M --> SNS[SNS topic] --> E([Alert email])
+  H -->|/monitoring| DDB
 ```
-Browser ──► S3 static website
-   │
-   └──► API Gateway (HTTP API) ──► HttpBackend Lambda (FastAPI via Mangum) ──► RailRadar
 
-EventBridge Scheduler ──► ConnectionMonitor Lambda ──► RailRadar
-                                  │
-                                  ├──► DynamoDB (assessments, alert state, usage counter)
-                                  └──► SNS ──► email alert
+## Verified on AWS
+
+On 20 December 2026 we checked the deployed stack (details in [`infra/RELEASE_CHECK.md`](infra/RELEASE_CHECK.md)):
+
+- CloudFormation stack `UPDATE_COMPLETE`
+- `/health` returns 200, `/` without a station code returns 422 as expected
+- CORS preflight from `localhost:5173` and from the S3 site returns the right header
+- A one-time scheduled run executed the monitor, wrote a critical assessment to DynamoDB and published to SNS
+- Re-running the same event returned `duplicate`, with no second alert
+- The alert email was received and confirmed by a person
+- 17 automated infra tests pass (AWS mocked with Moto), plus frontend lint and a production build
+
+## Run it locally
+
+**Prerequisites:** Python 3.10+, a current Node.js LTS, and a RailRadar API key.
+
+### 1. Backend
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+pip install uvicorn
 ```
 
-The RailRadar key is stored in Secrets Manager. All resources are defined in `infra/template.yaml`.
+Create `backend/.env`:
 
-**What the notification demo does.** One trip, set at deploy time (`StationCode`, `Train1`, `Train2`, `TransferMinutes`), is checked on a schedule. Slack is the expected departure minus the expected arrival minus the transfer time:
+```
+API_KEY=your_railradar_api_key
+# Optional, comma-separated. Defaults to the Vite dev server origins.
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
 
-- Negative slack: critical alert right away.
-- 0 to 5 minutes: warning, after two distinct fresh observations.
-- More than 5 minutes: safe, and the alert state resets.
-- Missing or stale data: unknown, with no alert.
+```bash
+uvicorn app:app --reload         # http://127.0.0.1:8000, docs at /docs
+```
 
-These rules are a demo policy, not a validated railway risk model.
+### 2. Frontend
 
-**Replay mode** runs the same logic on synthetic events (`infra/events/`), so you can demo the alert flow with zero RailRadar calls.
+```bash
+cd frontend
+npm install
+cp .env.example .env             # Windows: copy .env.example .env
+npm run dev                      # http://localhost:5173
+```
 
-### Deploy and test
+`frontend/.env` sets the backend URL (`VITE_API_URL=http://127.0.0.1:8000`). Point it at the deployed API URL above to skip running the backend.
 
-Requires an AWS account and profile, the SAM CLI and `uv`. Commands run from the repo root; on Windows use `.venv\Scripts\python` instead of `.venv/bin/python`.
+| Frontend command  | What it does                         |
+|-------------------|--------------------------------------|
+| `npm run build`   | Type-check and build for production  |
+| `npm run preview` | Preview the production build         |
+| `npm run lint`    | Run ESLint                           |
+
+## Deploy your own
+
+Requires an AWS account and profile, the SAM CLI and `uv`. Run from the repo root (on Windows use `.venv\Scripts\python`):
 
 ```bash
 uv pip install --python .venv/bin/python -r infra/requirements-test.txt
@@ -221,27 +193,54 @@ sam validate --lint --template-file infra/template.yaml
 sam deploy --guided --template-file infra/template.yaml --region ap-south-1
 ```
 
-Create the Secrets Manager secret first and keep `ScheduleState=DISABLED` except during short tests. Full steps, the demo script and cleanup are in [`infra/README.md`](infra/README.md) and [`infra/NOTIFICATION_DEMO.md`](infra/NOTIFICATION_DEMO.md). Verification results are in [`infra/RELEASE_CHECK.md`](infra/RELEASE_CHECK.md).
+Create the Secrets Manager secret (plain-text RailRadar key) first, and keep `ScheduleState=DISABLED` except during short tests. To clean up, run `sam delete`, then delete the secret yourself. Full steps are in [`infra/README.md`](infra/README.md) and [`infra/NOTIFICATION_DEMO.md`](infra/NOTIFICATION_DEMO.md).
 
-## Configuration
-
-| Variable       | Where    | Description                                                      |
-|----------------|----------|------------------------------------------------------------------|
-| `API_KEY`      | backend  | RailRadar API key (a Secrets Manager secret when deployed)       |
-| `CORS_ORIGINS` | backend  | Allowed frontend origins, comma-separated (the `CorsOrigins` parameter when deployed) |
-| `VITE_API_URL` | frontend | Backend base URL (defaults to `http://127.0.0.1:8000`)           |
+| Parameter / variable | Where | Description |
+|---|---|---|
+| `API_KEY` | backend | RailRadar key (a Secrets Manager secret when deployed) |
+| `CORS_ORIGINS` / `CorsOrigins` | backend / SAM | Allowed frontend origins, comma-separated |
+| `VITE_API_URL` | frontend | Backend base URL |
+| `StationCode`, `Train1`, `Train2`, `TransferMinutes` | SAM | The one trip the alert monitor watches |
+| `AlertEmail`, `ScheduleState`, `ScheduleExpression` | SAM | Where alerts go, and whether the monitor runs on a schedule |
 
 `.env` files are git-ignored. Never commit your API key.
 
+## API reference
 
-## Team
+| Method | Endpoint              | Query params                                                     | Description |
+|--------|-----------------------|------------------------------------------------------------------|-------------|
+| GET    | `/add`                | `station_code`, `train_1`, `train_2`                             | Validates a new trip and returns station info plus live data for both trains |
+| GET    | `/trainandstation`    | `station_code`, `train_1`, `train_2`                             | Current live data for the trip. A train is `null` if it has left the live window. |
+| GET    | `/calculaterisk`      | `arrival_text`, `departure_text`, `from_platform`, `to_platform` | Risk score for a platform change. Times are ISO 8601. No RailRadar call. |
+| GET    | `/`                   | `station_code`                                                   | Fixed Indore Jn sample snapshot. No RailRadar call. |
+| GET    | `/health`             | none                                                             | Health check (deployed API only) |
+| GET    | `/monitoring/{mode}`  | none                                                             | Latest saved monitor result, `mode` = `live` or `replay` (deployed API only) |
 
-[Add names and roles.]
+Validation failures return `{ "error": "..." }`. HTTP 502 means RailRadar was unreachable or returned bad data.
+
+## Repo layout
+
+| Path | What |
+|---|---|
+| `backend/` | FastAPI app: live lookups and the risk calculation |
+| `frontend/` | React 19 + TypeScript + Vite app (trip form, train cards, risk meter, theme) |
+| `infra/` | AWS SAM template, Lambda handlers, build script, test events and tests |
+| `infra/events/` | Sample events: `safe`, `critical`, `missing`, `live` |
+| `AWS_DesignDoc.md` | Original design brief. The shipped scope is narrower; see below. |
+
+## Docs
+
+| Doc | What's in it |
+|---|---|
+| [infra/README.md](infra/README.md) | Build, deploy, HTTP API checks and cleanup |
+| [infra/NOTIFICATION_DEMO.md](infra/NOTIFICATION_DEMO.md) | The alert pipeline, rules, data model and demo script |
+| [infra/RELEASE_CHECK.md](infra/RELEASE_CHECK.md) | What was verified on AWS and what is still a gap |
+| [AWS_DesignDoc.md](AWS_DesignDoc.md) | The original plan |
 
 ## License
 
-[Add a license.]
+Licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
 
-## Acknowledgements
+## Credits
 
-Live train data by [RailRadar](https://api.railradar.in). Scaffolded with [Vite](https://vite.dev).
+Live train data by [RailRadar](https://api.railradar.in). Frontend scaffolded with [Vite](https://vite.dev).
