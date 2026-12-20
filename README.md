@@ -23,6 +23,8 @@ Select trains
 ![Select trains](images/i4.png)
 Check risk
 ![Check risk](images/i5.png)
+SNS Alert sent to mail
+ <img width="1424" height="457" alt="Screenshot From 2026-12-21 01-55-32" src="https://github.com/user-attachments/assets/0ec714c8-135a-450c-bd87-a5720d69a3e1" />
 
 ## The problem
 
