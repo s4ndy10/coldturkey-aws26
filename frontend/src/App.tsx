@@ -1,9 +1,11 @@
 import { ConnectionSummary } from './components/ConnectionSummary'
 import { TrainCard } from './components/TrainCard'
+import { ThemeToggle } from './components/ThemeToggle'
 import { TripForm } from './components/TripForm'
 import { evaluateConnection } from './lib/connection'
 import { formatDate, formatTime } from './lib/time'
 import { useRisk } from './useRisk'
+import { useTheme } from './useTheme'
 import { useTrip } from './useTrip'
 import './App.css'
 
@@ -11,26 +13,25 @@ function App() {
   const { trip, data, busy, error, updatedAt, start, refresh, clear } = useTrip()
   const [t1, t2] = data?.trains ?? [null, null]
   const risk = useRisk(t1, t2)
+  const { theme, toggle } = useTheme()
 
   return (
     <div className="app">
       <header className="top">
         <div className="brand">
-          <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M7 23V13a6 6 0 0 1 6-6h12" className="logo-line-a" />
-            <path d="M13 23v-5a3 3 0 0 1 3-3h9" className="logo-line-b" />
-            <circle cx="25" cy="15" r="2.6" className="logo-dot" />
-          </svg>
-          <div>
-            <h1>Connection Tracker</h1>
-            <p className="muted small">Live status for your train change</p>
-          </div>
+          <img className="logo" src="/brand/rayleigh-mark.svg" alt="" />
+          <h1>
+            rayleigh<span className="brand-dot">.</span>
+          </h1>
         </div>
-        {trip && (
-          <button className="ghost" onClick={clear}>
-            New trip
-          </button>
-        )}
+        <div className="top-actions">
+          {trip && (
+            <button className="ghost" onClick={clear}>
+              New trip
+            </button>
+          )}
+          <ThemeToggle theme={theme} onToggle={toggle} />
+        </div>
       </header>
 
       <main>
