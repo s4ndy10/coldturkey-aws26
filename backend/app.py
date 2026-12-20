@@ -119,9 +119,43 @@ async def station_and_train_data(station_code, train_1, train_2):
     return {"station": station_info, "trains": [train1_info, train2_info]}
 
 @app.get("/calculaterisk")
-async def claculaterisk(train_1, train_2, platform1, platform2):
-    # TODO: Implement the risk calculation logic
-    pass
+async def claculaterisk(arrival_text, departure_text, from_platform, to_platform):
+    arrival = datetime.fromisoformat(arrival_text)
+    departure = datetime.fromisoformat(departure_text)
+    gap_minutes = (departure - arrival).total_seconds() / 60
+    pair = tuple(sorted((from_platform, to_platform)))
+
+    direct_pairs = ((2, 3), (4, 5), (6, 7), (8, 9), (10, 11), (12, 13), (14, 15), (16, 17), (18, 19), (20, 21))
+
+    if from_platform == to_platform:
+        transfer_time = 3
+        route = "same_platform"
+    elif pair in direct_pairs:
+        transfer_time = 5
+        route = "shared_island"
+    else:
+        route = "stairs"
+        transfer_time = 3 + 2 * (abs(from_platform, to_platform))
+
+    margin = gap_minutes - transfer_time
+    risk_index = round(max(0, min(100, 75 - 5 * margin)))
+    if margin < 0:
+        risk = "Very high"
+    elif margin < 3:
+        risk = "High"
+    elif margin < 6:
+        risk = "Medium"
+    elif margin < 10:
+        risk = "Low"
+    else:
+        risk = "Very low"
+
+    return {
+        "route": route,
+        "time_left_after_transfer_minutes": margin,
+        "risk_index": round(max(0, min(100, risk_index)), 1),
+        "risk": risk,
+    }
 
 if __name__ == "__main__":
     import uvicorn
