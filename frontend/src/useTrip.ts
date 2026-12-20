@@ -73,8 +73,9 @@ export function useTrip() {
   }, [data])
 
   // Restore a saved trip on load (no data yet), then poll while the tab is visible.
+  // Mock mode disables polling since sample data is static.
   useEffect(() => {
-    if (!trip) return
+    if (!trip || trip.mock) return
     const first = hasData.current ? undefined : window.setTimeout(() => void refresh(), 0)
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh()

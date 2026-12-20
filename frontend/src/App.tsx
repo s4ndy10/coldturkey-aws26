@@ -82,7 +82,7 @@ function App() {
         )}
       </main>
 
-      <footer className="muted small">Live data via RailRadar · times in IST · refreshes every minute</footer>
+      <footer className="muted small">Live data via RailRadar · times in IST</footer>
     </div>
   )
 }

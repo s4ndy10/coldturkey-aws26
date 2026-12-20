@@ -18,3 +18,9 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+
+# Local AWS tooling and build artifacts
+.aws-sam/
+aws-sam-cli-linux-x86_64.zip
+sam-installation/
+*.py[cod]

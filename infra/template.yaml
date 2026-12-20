@@ -1,0 +1,202 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: ColdTurkey HTTP API and separate scheduled backend probe
+
+Parameters:
+  RailRadarSecretArn:
+    Type: String
+    Description: ARN of a Secrets Manager secret containing the plain RailRadar API key
+  ScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+  ScheduleExpression:
+    Type: String
+    Default: rate(1 hour)
+  StationCode:
+    Type: String
+    Default: INDB
+    AllowedPattern: '[A-Z0-9]{2,10}'
+  Train1:
+    Type: String
+    Default: '12919'
+    AllowedPattern: '\d{5}'
+  Train2:
+    Type: String
+    Default: '12920'
+    AllowedPattern: '\d{5}'
+  CorsOrigins:
+    Type: String
+    Default: http://localhost:5173,http://127.0.0.1:5173
+    Description: Comma-separated frontend origins, without spaces or trailing slashes
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Your demo email address; confirm the SNS subscription email after deployment
+  TransferMinutes:
+    Type: Number
+    Default: 8
+    MinValue: 0
+    MaxValue: 120
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Resources:
+  MonitorTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: record_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: record_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+  ConnectionAlerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: ColdTurkey demo connection alerts
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref ConnectionAlerts
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+  ConnectionMonitor:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .package/
+      Handler: connection_monitor.handler
+      Runtime: python3.12
+      Architectures: [x86_64]
+      MemorySize: 256
+      Timeout: 60
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MonitorTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ConnectionAlerts.TopicName
+      Environment:
+        Variables:
+          API_KEY: !Sub '{{resolve:secretsmanager:${RailRadarSecretArn}:SecretString}}'
+          MONITOR_TABLE: !Ref MonitorTable
+          ALERT_TOPIC_ARN: !Ref ConnectionAlerts
+          STATION_CODE: !Ref StationCode
+          TRAIN_1: !Ref Train1
+          TRAIN_2: !Ref Train2
+          TRANSFER_MINUTES: !Ref TransferMinutes
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Events:
+        CheckConnection:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: !Ref ScheduleExpression
+            State: !Ref ScheduleState
+            FlexibleTimeWindow:
+              Mode: 'OFF'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+              MaximumEventAgeInSeconds: 60
+            Input: '{"mode":"live"}'
+  MonitorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${ConnectionMonitor}'
+      RetentionInDays: 7
+  BackendApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 5
+        ThrottlingRateLimit: 1
+  HttpBackend:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .package/
+      Handler: http_handler.handler
+      Runtime: python3.12
+      Architectures: [x86_64]
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref MonitorTable
+      Environment:
+        Variables:
+          API_KEY: !Sub '{{resolve:secretsmanager:${RailRadarSecretArn}:SecretString}}'
+          CORS_ORIGINS: !Ref CorsOrigins
+          MONITOR_TABLE: !Ref MonitorTable
+      Events:
+        Root:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BackendApi
+            Path: /
+            Method: ANY
+        Proxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BackendApi
+            Path: /{proxy+}
+            Method: ANY
+  HttpLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${HttpBackend}'
+      RetentionInDays: 7
+  BackendProbe:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .package/
+      Handler: handler.handler
+      Runtime: python3.12
+      Architectures: [x86_64]
+      MemorySize: 256
+      Timeout: 30
+      Environment:
+        Variables:
+          API_KEY: !Sub '{{resolve:secretsmanager:${RailRadarSecretArn}:SecretString}}'
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Events:
+        Poll:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: !Ref ScheduleExpression
+            State: DISABLED
+            FlexibleTimeWindow:
+              Mode: 'OFF'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+              MaximumEventAgeInSeconds: 60
+            Input: !Sub '{"station_code":"${StationCode}","train_1":"${Train1}","train_2":"${Train2}"}'
+  ProbeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${BackendProbe}'
+      RetentionInDays: 7
+
+Outputs:
+  MonitorFunctionName:
+    Value: !Ref ConnectionMonitor
+  MonitorTableName:
+    Value: !Ref MonitorTable
+  AlertTopicArn:
+    Value: !Ref ConnectionAlerts
+  ApiUrl:
+    Value: !Sub 'https://${BackendApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  HttpFunctionName:
+    Value: !Ref HttpBackend
+  HttpLogGroup:
+    Value: !Ref HttpLogs
+  FunctionName:
+    Value: !Ref BackendProbe
+  LogGroupName:
+    Value: !Ref ProbeLogs
