@@ -3,7 +3,7 @@ import os
 from dotenv import load_dotenv
 import requests
 import uvicorn
-from datetime import datetime
+from datetime import datetime, timedelta
 
 load_dotenv()
 API_KEY = os.getenv("API_KEY")
@@ -23,8 +23,33 @@ url = "https://api.railradar.in/v1/"
 
 headers = {"Authorization": f"Bearer {API_KEY}"}
 
-# TODO: Add errors if arrival/departure time is before now
-# TODO: Departure day is next day
+def fetch_station_live_data(station_code):
+    try:
+        response = requests.get(
+            url + f"stations/{station_code}/live",
+            headers=headers,
+        )
+        response.raise_for_status()
+    except requests.HTTPError as exc:
+        status_code = exc.response.status_code if exc.response else "unknown"
+        raise HTTPException(
+            status_code=502,
+            detail=f"RailRadar API returned HTTP {status_code}",
+        ) from exc
+    except requests.RequestException as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to reach RailRadar API",
+        ) from exc
+
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="RailRadar API returned invalid JSON",
+        ) from exc
+
 
 def get_train_and_station(train_1, train_2, trains_info):
     train_1_check = False
@@ -48,12 +73,18 @@ def check_train_and_station(train_1, train_2, trains_info):
     if not train2_info:
         return "error: train 2 not found", ""
     
-    arr_time = train1_info["stop"]["arrival"]
-    dep_time = train2_info["stop"]["departure"]
+    exp_arr_time = train1_info["live"]["expectedArrivalTime"]
+    exp_dep_time = train2_info["live"]["expectedDepartureTime"]
+    delay_min1 = train1_info["live"]["delayMinuites"]
+    delay_min2 = train2_info["live"]["delayMinuites"]
+
+    arr_time = datetime.fromisoformat(exp_arr_time)-timedelta(minutes=delay_min1)
+    dep_time = datetime.fromisoformat(exp_dep_time)-timedelta(minuites=delay_min2)
     if arr_time >= dep_time:
         return "error: arrival time is after departure time",""
     return train1_info, train2_info
 
+# dummy route function for my use
 @app.get("/")
 async def get_live_station(station_code):
     # response = requests.get(url + f"stations/{station_code}/live", headers=headers)
@@ -67,8 +98,7 @@ async def get_live_station(station_code):
 async def add_trip(station_code, train_1, train_2):
     if train_1 == train_2:
         return {"error":"entered same train numbers"}
-    response = requests.get(url + f"stations/{station_code}/live", headers=headers)
-    json_response = response.json()
+    json_response = fetch_station_live_data(station_code)
     station_info = json_response["data"]["station"]
     trains_info = json_response["data"]["trains"]
     check = check_train_and_station(train_1, train_2, trains_info)
@@ -82,12 +112,50 @@ async def add_trip(station_code, train_1, train_2):
 async def station_and_train_data(station_code, train_1, train_2):
     if train_1 == train_2:
             return {"error":"entered same train numbers"}
-    response = requests.get(url + f"stations/{station_code}/live", headers=headers)
-    json_response = response.json()
+    json_response = fetch_station_live_data(station_code)
     station_info = json_response["data"]["station"]
     trains_info = json_response["data"]["trains"]
     train1_info, train2_info = get_train_and_station(train_1, train_2, trains_info)
     return {"station": station_info, "trains": [train1_info, train2_info]}
+
+@app.get("/calculaterisk")
+async def calculaterisk(arrival_text, departure_text, from_platform, to_platform):
+    arrival = datetime.fromisoformat(arrival_text)
+    departure = datetime.fromisoformat(departure_text)
+    gap_minutes = (departure - arrival).total_seconds() / 60
+    pair = tuple(sorted((from_platform, to_platform)))
+
+    direct_pairs = ((2, 3), (4, 5), (6, 7), (8, 9), (10, 11), (12, 13), (14, 15), (16, 17), (18, 19), (20, 21))
+
+    if from_platform == to_platform:
+        transfer_time = 3
+        route = "same_platform"
+    elif pair in direct_pairs:
+        transfer_time = 5
+        route = "shared_island"
+    else:
+        route = "stairs"
+        transfer_time = 3 + 2 * (abs(from_platform, to_platform))
+
+    margin = gap_minutes - transfer_time
+    risk_index = round(max(0, min(100, 75 - 5 * margin)))
+    if margin < 0:
+        risk = "Very high"
+    elif margin < 3:
+        risk = "High"
+    elif margin < 6:
+        risk = "Medium"
+    elif margin < 10:
+        risk = "Low"
+    else:
+        risk = "Very low"
+
+    return {
+        "route": route,
+        "time_left_after_transfer_minutes": margin,
+        "risk_index": round(max(0, min(100, risk_index)), 1),
+        "risk": risk,
+    }
 
 if __name__ == "__main__":
     import uvicorn
